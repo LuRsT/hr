@@ -21,17 +21,28 @@
 # IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
 # CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-COLS="$(tput cols)"
-if [ "$COLS" -le 0 ] ; then
-    COLS="${COLUMNS:-80}"
-fi
-
 hr() {
     if [ -z "$1" ] ; then
         return
     fi
 
-    printf '%*s' "$COLS" ' ' | sed "s/ /$1/g" | grep -o "^.\{$COLS\}"
+    # Measured on every call, so the rule adapts if the terminal is resized
+    # between calls (e.g. when these functions are sourced into a shell).
+    cols="$(tput cols 2>/dev/null)"
+    case "$cols" in
+        ''|*[!0-9]*) cols="${COLUMNS:-80}" ;;
+    esac
+    [ "$cols" -gt 0 ] 2>/dev/null || cols="${COLUMNS:-80}"
+
+    # Build a string at least $cols long by repeated doubling, then print
+    # exactly $cols characters. No sed, so the fill string -- including
+    # /, & and \ -- is always taken literally. printf '%.*s' truncates,
+    # so no (non-POSIX) substring expansion is needed.
+    line="$1"
+    while [ "${#line}" -lt "$cols" ] ; do
+        line="$line$line"
+    done
+    printf '%.*s\n' "$cols" "$line"
 }
 
 hrs() {
